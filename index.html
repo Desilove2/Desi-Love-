@@ -1,16 +1,105 @@
 
- async function changeBlock(uid,value){
- if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID){
- alert("Admin access required");return;
- }
- if(uid===ADMIN_UID){alert("Admin को Block नहीं कर सकते");return;}
- await db.ref("users/"+uid+"/blocked").set(value);
- loadAdmin();
-}
-</script>
-</body>
-</html>
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09070d">
+<title>Desi Love</title>
+<style>
+:root{--bg:#09070d;--panel:#15111b;--panel2:#201827;--pink:#ff2d83;--pink2:#ff6aa8;--text:#fff;--muted:#b9aebb;--line:#35283b;--danger:#e53955}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#100b14;border-bottom:1px solid var(--line);padding:15px;text-align:center;font-size:23px;font-weight:800;color:var(--pink)}
+main{max-width:720px;margin:auto;padding:14px 14px 90px}.box{background:var(--panel);border:1px solid var(--line);padding:17px;margin:13px 0;border-radius:16px;box-shadow:0 8px 24px #0005}
+h2,h3{margin:0 0 13px}p{color:var(--muted);line-height:1.45}input,textarea,button,select{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#0d0a12;color:var(--text)}
+textarea{min-height:85px;resize:vertical}button{background:var(--pink);border:0;color:white;font-weight:700;cursor:pointer}button.secondary{background:#392b40}button.danger{background:var(--danger)}button.small{width:auto;padding:8px 12px;margin:4px;font-size:13px}
+.hidden{display:none!important}.muted{color:var(--muted)}.user{padding:13px 0;border-bottom:1px solid var(--line)}.user:last-child{border:0}
+.avatar{width:76px;height:76px;object-fit:cover;border-radius:50%;border:2px solid var(--pink);float:right}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{flex:1;min-width:90px}.pill{display:inline-block;background:#392035;color:#ff9bc3;padding:4px 9px;border-radius:20px;font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;justify-content:space-around;background:#100b14;border-top:1px solid var(--line);padding:8px 3px calc(8px + env(safe-area-inset-bottom))}
+nav button{background:transparent;color:#c9b9ca;padding:9px 3px;margin:0;font-size:12px;border-radius:8px}nav button.active{color:var(--pink);background:#291522}
+#messages{max-height:48vh;overflow:auto}.bubble{max-width:85%;padding:10px 12px;border-radius:13px;background:#30243a;margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}.mine{margin-left:auto;background:#76234b}.bubble img{max-width:190px;display:block;margin-top:7px;border-radius:9px}
+label{display:block;color:var(--muted);font-size:13px;margin-top:8px}.notice{font-size:12px;color:#c5b5c8}
+</style>
+</head>
+<body>
+<header>❤️ Desi Love</header>
+<main>
+<section class="box" id="auth">
+<h2>आपका स्वागत है</h2><p>नए लोगों से मिलें — सुरक्षित और सम्मान के साथ। केवल 18+ के लिए।</p>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password (कम से कम 6 अक्षर)">
+<button id="loginBtn">Login</button><button class="secondary" id="registerBtn">नया अकाउंट बनाएं</button>
+<button class="secondary" id="resetBtn">Password भूल गए?</button><p id="authMsg"></p>
+</section>
 
+<section class="box hidden" id="profile">
+<h2>अपनी Profile</h2>
+<label>नाम</label><input id="pname" placeholder="आपका नाम">
+<label>उम्र (18+)</label><input id="page" type="number" min="18" max="100" placeholder="उम्र">
+<label>शहर</label><input id="pcity" placeholder="शहर">
+<label>Gender</label><select id="pgender"><option value="">चुनें</option><option>पुरुष</option><option>महिला</option><option>अन्य</option></select>
+<label>अपने बारे में</label><textarea id="pbio" placeholder="अपने बारे में लिखें"></textarea>
+<label>Profile Photo</label><input id="pphoto" type="file" accept="image/*">
+<button id="saveProfile">Profile Save करें</button><p class="notice">आपकी उम्र कम से कम 18 वर्ष होनी चाहिए। अपनी निजी जानकारी साझा करने में सावधानी रखें।</p>
+</section>
+
+<section class="box hidden" id="app">
+<div id="discoverTab">
+<h2>Discover</h2><div class="actions"><input id="minAge" type="number" min="18" placeholder="कम उम्र"><input id="maxAge" type="number" max="100" placeholder="अधिक उम्र"></div>
+<input id="cityFilter" placeholder="शहर से खोजें (वैकल्पिक)"><button id="searchBtn">खोजें</button><div id="members"></div>
+</div>
+<div id="likesTab" class="hidden"><h2>Likes</h2><div id="likesList"></div></div>
+<div id="favoritesTab" class="hidden"><h2>Favorites</h2><div id="favoritesList"></div></div>
+<div id="chatsTab" class="hidden"><h2>Chats</h2><div id="chatList"></div><div id="chatArea" class="hidden"><button class="secondary" id="backChats">← सभी Chats</button><h3 id="chatTitle"></h3><div id="messages"></div><input id="chatText" placeholder="Message लिखें"><input id="chatPhoto" type="file" accept="image/*"><button id="sendMessage">Send</button></div></div>
+<div id="myTab" class="hidden"><h2>मेरी Profile</h2><div id="myDetails"></div><button id="editProfile" class="secondary">Profile Edit करें</button><button id="logoutBtn" class="danger">Logout</button></div>
+<div id="adminTab" class="hidden"><h2>🔐 Admin Panel</h2><div id="adminStats"></div><div id="adminUsers"></div></div>
+</section>
+</main>
+<nav id="bottomNav" class="hidden">
+<button data-tab="discoverTab" class="active">🔎<br>Discover</button><button data-tab="likesTab">❤️<br>Likes</button><button data-tab="chatsTab">💬<br>Chats</button><button data-tab="favoritesTab">⭐<br>Favorites</button><button data-tab="myTab">👤<br>Profile</button>
+</nav>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDBrbQS2ND3_XQs8zkymvkAv5QZoFqHLL0",authDomain:"desi-love.firebaseapp.com",databaseURL:"https://desi-love-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"desi-love",storageBucket:"desi-love.firebasestorage.app",messagingSenderId:"404032788324",appId:"1:404032788324:web:5b6d3ba391dbc5b2110c71"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.database(),storage=firebase.storage();
+const ADMIN_UID="d7jogQsv1IPgEaW6igZcJzjMcgq1";
+let currentChat=null,unsubMessages=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function show(id){["auth","profile","app"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");$("bottomNav").classList.toggle("hidden",id!=="app");}
+function tab(id){["discoverTab","likesTab","chatsTab","favoritesTab","myTab","adminTab"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="discoverTab")loadUsers();if(id==="likesTab")loadLikes();if(id==="favoritesTab")loadFavorites();if(id==="chatsTab")loadChats();if(id==="myTab")loadMyProfile();}
+function pair(a,b){return [a,b].sort().join("_");}
+function msg(t){$("authMsg").textContent=t;}
+async function upload(file,path){if(!file)return "";if(file.size>5*1024*1024)throw Error("Photo 5MB से छोटी रखें");const r=storage.ref(path);await r.put(file);return await r.getDownloadURL();}
+$("loginBtn").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value).catch(e=>msg(e.message));
+$("registerBtn").onclick=()=>auth.createUserWithEmailAndPassword($("email").value.trim(),$("password").value).catch(e=>msg(e.message));
+$("resetBtn").onclick=()=>{const e=$("email").value.trim();if(!e)return msg("पहले Email लिखें");auth.sendPasswordResetEmail(e).then(()=>msg("Reset email भेज दिया गया है")).catch(x=>msg(x.message));};
+$("saveProfile").onclick=async()=>{try{const u=auth.currentUser,n=$("pname").value.trim(),a=Number($("page").value),c=$("pcity").value.trim();if(!n||!c||!a)return alert("नाम, उम्र और शहर भरें");if(a<18)return alert("यह ऐप केवल 18+ के लिए है");const photo=await upload($("pphoto").files[0],"profilePhotos/"+u.uid+"/"+Date.now());await db.ref("users/"+u.uid).update({uid:u.uid,email:u.email,name:n,age:a,city:c,gender:$("pgender").value,bio:$("pbio").value.trim(),photo:photo||null,blocked:false,updatedAt:firebase.database.ServerValue.TIMESTAMP});enterApp(u);}catch(e){alert(e.message);}};
+$("searchBtn").onclick=loadUsers;$("logoutBtn").onclick=()=>auth.signOut();$("editProfile").onclick=async()=>{const s=await db.ref("users/"+auth.currentUser.uid).once("value"),u=s.val()||{};$("pname").value=u.name||"";$("page").value=u.age||"";$("pcity").value=u.city||"";$("pgender").value=u.gender||"";$("pbio").value=u.bio||"";show("profile");};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+async function enterApp(user){const s=await db.ref("users/"+user.uid).once("value"),d=s.val();if(d?.blocked){alert("आपका अकाउंट ब्लॉक है");return auth.signOut();}if(!d?.name||!d?.age||!d?.city){show("profile");return;}show("app");setPresence(user.uid);if(user.uid===ADMIN_UID){$("adminTab").classList.remove("hidden");tab("adminTab");loadAdmin();}else tab("discoverTab");}
+function setPresence(uid){const r=db.ref("presence/"+uid);r.set({online:true,lastSeen:firebase.database.ServerValue.TIMESTAMP});r.onDisconnect().set({online:false,lastSeen:firebase.database.ServerValue.TIMESTAMP});}
+auth.onAuthStateChanged(async u=>{if(!u){show("auth");return;}try{const s=await db.ref("users/"+u.uid).once("value");if(s.val()?.blocked){alert("आपका अकाउंट Admin द्वारा Block किया गया है");return auth.signOut();}enterApp(u);}catch(e){alert("Firebase access error: "+e.message);}});
+async function loadUsers(){if(!auth.currentUser)return;const [us,bs]=await Promise.all([db.ref("users").once("value"),db.ref("blocks/"+auth.currentUser.uid).once("value")]);const users=us.val()||{},blocked=bs.val()||{},min=Number($("minAge").value)||18,max=Number($("maxAge").value)||100,city=$("cityFilter").value.trim().toLowerCase();$("members").innerHTML="";Object.entries(users).forEach(([id,u])=>{if(id===auth.currentUser.uid||u.blocked||blocked[id]||!u.age||u.age<min||u.age>max||(city&&!String(u.city||"").toLowerCase().includes(city)))return;const div=document.createElement("div");div.className="user";div.innerHTML=`${u.photo?`<img class="avatar" src="${esc(u.photo)}" alt="Profile">`:""}<b>${esc(u.name||"Member")} · ${esc(u.age)}</b><p>${esc(u.city)} · ${esc(u.bio||"")}</p><span class="pill" id="presence-${id}">Status…</span><div class="actions"><button class="small" data-like="${id}">❤️ Like</button><button class="small secondary" data-fav="${id}">⭐ Save</button><button class="small danger" data-block="${id}">Block</button><button class="small secondary" data-report="${id}">Report</button></div>`;$("members").append(div);db.ref("presence/"+id+"/online").once("value").then(x=>{const p=$("presence-"+id);if(p)p.textContent=x.val()?"Online":"Offline";});});}
+$("members").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.like||b.dataset.fav||b.dataset.block||b.dataset.report;if(!id)return;try{if(b.dataset.like){await db.ref(`likes/${auth.currentUser.uid}/${id}`).set(true);const back=await db.ref(`likes/${id}/${auth.currentUser.uid}`).once("value");if(back.val()===true){const pid=pair(auth.currentUser.uid,id);await db.ref("matches/"+pid).set({members:{[auth.currentUser.uid]:true,[id]:true},createdAt:firebase.database.ServerValue.TIMESTAMP});alert("It's a Match! अब Chat कर सकते हैं।");}else alert("Like भेज दिया गया");}if(b.dataset.fav){await db.ref(`favorites/${auth.currentUser.uid}/${id}`).set(true);alert("Favorites में सेव हो गया");}if(b.dataset.block){if(confirm("इस सदस्य को Block करें?")){await db.ref(`blocks/${auth.currentUser.uid}/${id}`).set(true);loadUsers();}}if(b.dataset.report){const reason=prompt("Report का कारण लिखें");if(reason)await db.ref("reports").push({by:auth.currentUser.uid,reported:id,reason,createdAt:firebase.database.ServerValue.TIMESTAMP});alert("Report भेज दी गई");}}catch(x){alert("यह काम पूरा नहीं हुआ: "+x.message);}};
+async function renderUserList(path,target){const s=await db.ref(path+"/"+auth.currentUser.uid).once("value"),ids=Object.keys(s.val()||{});$(target).innerHTML="";for(const id of ids){const us=await db.ref("users/"+id).once("value"),u=us.val();if(!u)continue;const d=document.createElement("div");d.className="user";d.innerHTML=`<b>${esc(u.name)} · ${esc(u.age)}</b><p>${esc(u.city)}</p><button class="small" data-openchat="${id}">Chat खोलें</button>`;$(target).append(d);}}
+function loadLikes(){renderUserList("likes","likesList");}function loadFavorites(){renderUserList("favorites","favoritesList");}
+async function loadChats(){const s=await db.ref("matches").once("value");$("chatList").innerHTML="";Object.entries(s.val()||{}).forEach(async([pid,m])=>{if(!m.members?.[auth.currentUser.uid])return;const other=Object.keys(m.members).find(x=>x!==auth.currentUser.uid);const u=(await db.ref("users/"+other).once("value")).val();if(!u)return;const d=document.createElement("div");d.className="user";d.innerHTML=`<b>${esc(u.name)}</b><p>${esc(u.city||"")}</p><button class="small" data-openchat="${other}">Message</button>`;$("chatList").append(d);});}
+$("chatList").onclick=$("likesList").onclick=$("favoritesList").onclick=async e=>{const b=e.target.closest("[data-openchat]");if(b)openChat(b.dataset.openchat);};
+async function openChat(other){const pid=pair(auth.currentUser.uid,other),m=await db.ref("matches/"+pid).once("value");if(!m.exists()||!m.val().members?.[auth.currentUser.uid])return alert("Chat केवल Match होने पर खुलेगा");currentChat=pid;$("chatArea").classList.remove("hidden");$("chatTitle").textContent=(await db.ref("users/"+other).once("value")).val()?.name||"Chat";if(unsubMessages)db.ref("messages/"+pid).off("value",unsubMessages);unsubMessages=db.ref("messages/"+pid).limitToLast(100).on("value",s=>{const a=s.val()||{};$("messages").innerHTML="";Object.entries(a).forEach(([id,x])=>{const d=document.createElement("div");d.className="bubble "+(x.from===auth.currentUser.uid?"mine":"");d.innerHTML=`${esc(x.text||"")}${x.photo?`<img src="${esc(x.photo)}" alt="Chat photo">`:""}<div class="notice">${new Date(x.createdAt||Date.now()).toLocaleString("hi-IN")}</div>${x.from===auth.currentUser.uid?`<button class="small secondary" data-delmsg="${id}">Delete</button>`:""}`;$("messages").append(d);});$("messages").scrollTop=$("messages").scrollHeight;});}
+$("backChats").onclick=()=>{$("chatArea").classList.add("hidden");if(unsubMessages)db.ref("messages/"+currentChat).off("value",unsubMessages);currentChat=null;};
+$("sendMessage").onclick=async()=>{if(!currentChat)return;try{const text=$("chatText").value.trim(),file=$("chatPhoto").files[0];if(!text&&!file)return;const photo=await upload(file,"chatPhotos/"+currentChat+"/"+Date.now());await db.ref("messages/"+currentChat).push({from:auth.currentUser.uid,text,photo:photo||null,createdAt:firebase.database.ServerValue.TIMESTAMP});$("chatText").value="";$("chatPhoto").value="";}catch(e){alert("Message नहीं भेजा गया: "+e.message);}};
+$("messages").onclick=async e=>{const b=e.target.closest("[data-delmsg]");if(!b||!currentChat)return;if(confirm("अपना यह message delete करें?"))await db.ref("messages/"+currentChat+"/"+b.dataset.delmsg).remove();};
+async function loadMyProfile(){const u=(await db.ref("users/"+auth.currentUser.uid).once("value")).val()||{};$("myDetails").innerHTML=`${u.photo?`<img class="avatar" src="${esc(u.photo)}">`:""}<b>${esc(u.name)}</b><p>${esc(u.age)} · ${esc(u.city)} · ${esc(u.gender||"")}</p><p>${esc(u.bio||"")}</p>`;}
+async function loadAdmin(){const s=await db.ref("users").once("value"),us=s.val()||{},ids=Object.keys(us);$("adminStats").textContent="कुल Users: "+ids.length;$("adminUsers").innerHTML="";ids.forEach(id=>{const u=us[id],d=document.createElement("div");d.className="user";d.innerHTML=`<b>${esc(u.name||"No Name")}</b><p>${esc(u.email||"")} · ${esc(u.city||"")}</p><button class="small ${u.blocked?"secondary":"danger"}" data-adminblock="${id}">${u.blocked?"Unblock":"Block"}</button>`;$("adminUsers").append(d);});}
+$("adminUsers").onclick=async e=>{const b=e.target.closest("[data-adminblock]");if(!b)return;if(auth.currentUser.uid!==ADMIN_UID)return alert("Admin access required");const id=b.dataset.adminblock;if(id===ADMIN_UID)return alert("Admin को block नहीं कर सकते");const s=await db.ref("users/"+id+"/blocked").once("value");await db.ref("users/"+id+"/blocked").set(!s.val());loadAdmin();};
+</script>
+</body></html>
 
  
  
