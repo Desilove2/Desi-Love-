@@ -1,66 +1,5 @@
-}catch(e){alert(e.message);}
-}
 
-function setPresence(uid){
- const ref=db.ref("users/"+uid);
- ref.update({online:true});
- ref.child("online").onDisconnect().set(false);
-}
-
-async function loadUsers(){
- const snap=await db.ref("users").once("value");
- const users=snap.val()||{};
- const min=Number(document.getElementById("minAge").value)||18;
- const max=Number(document.getElementById("maxAge").value)||100;
- const area=document.getElementById("members");
- area.innerHTML="";
-
- Object.keys(users).forEach(uid=>{
- const u=users[uid];
- if(uid===auth.currentUser.uid||u.blocked||!u.age||u.age<min||u.age>max)return;
- const div=document.createElement("div");
- div.className="user";
- const title=document.createElement("b");
- title.textContent=(u.name||"Member")+" • "+u.age;
- const detail=document.createElement("p");
- detail.textContent=(u.city||"")+" — "+(u.bio||"");
- div.append(title,detail);
- if(u.photo){
- const img=document.createElement("img");
- img.src=u.photo;img.alt="Profile photo";
- div.append(img);
- }
- area.append(div);
- });
-}
-
-async function loadAdmin(){
- const snap=await db.ref("users").once("value");
- const users=snap.val()||{};
- const ids=Object.keys(users);
- const online=ids.filter(id=>users[id].online===true).length;
- document.getElementById("stats").textContent=
- "कुल Users: "+ids.length+" | Online: "+online;
-
- const list=document.getElementById("adminUsers");
- list.innerHTML="";
-
- ids.forEach(uid=>{
- const u=users[uid];
- const div=document.createElement("div");
- div.className="user";
- const info=document.createElement("p");
- info.textContent=(u.name||"No Name")+" | "+(u.email||"")+" | "+(u.city||"");
- const btn=document.createElement("button");
- btn.textContent=u.blocked?"Unblock":"Block";
- btn.className=u.blocked?"secondary":"danger";
- btn.onclick=()=>changeBlock(uid,!u.blocked);
- div.append(info,btn);
- list.append(div);
- });
-}
-
-async function changeBlock(uid,value){
+ async function changeBlock(uid,value){
  if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID){
  alert("Admin access required");return;
  }
@@ -74,3 +13,5 @@ async function changeBlock(uid,value){
 
 
  
+ 
+
